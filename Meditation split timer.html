@@ -1,0 +1,2939 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Stillness — Meditation Interval Timer</title>
+  <style>
+    /* ==========================================================================
+       CSS Custom Properties & Reset (Self-Contained, Zero External Dependencies)
+       ========================================================================== */
+    :root {
+      --bg-base: #121516;
+      --bg-surface: #1a1e20;
+      --bg-surface-elevated: #22272a;
+      --bg-input: #141719;
+      --border-subtle: rgba(255, 255, 255, 0.08);
+      --border-strong: rgba(255, 255, 255, 0.16);
+      --text-primary: #f2f4f3;
+      --text-secondary: #a1aba8;
+      --text-muted: #6e7875;
+      --accent-sage: #7aa899;
+      --accent-sage-dim: rgba(122, 168, 153, 0.16);
+      --accent-amber: #d4a359;
+      --accent-amber-hover: #e0b169;
+      --accent-amber-dim: rgba(212, 163, 89, 0.16);
+      --accent-danger: #d96b6b;
+      --accent-danger-dim: rgba(217, 107, 107, 0.15);
+      --radius-lg: 20px;
+      --radius-md: 14px;
+      --radius-sm: 10px;
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      min-width: 0;
+    }
+
+    html, body {
+      width: 100%;
+      max-width: 100vw;
+      min-height: 100%;
+      background-color: var(--bg-base);
+      color: var(--text-primary);
+      font-family: var(--font-sans);
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+      -webkit-tap-highlight-color: transparent;
+      overflow-x: hidden;
+    }
+
+    /* Ensure all inline SVG icons remain strictly bounded even before layout settles */
+    svg {
+      display: inline-block;
+      vertical-align: middle;
+      flex-shrink: 0;
+    }
+
+    button, input, select {
+      font-family: inherit;
+      color: inherit;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      background: none;
+      transition: transform 0.12s ease, background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+    }
+
+    button:active:not(:disabled) {
+      transform: scale(0.97);
+    }
+
+    button:disabled {
+      opacity: 0.35;
+      cursor: not-allowed;
+    }
+
+    input[type="number"]::-webkit-inner-spin-button,
+    input[type="number"]::-webkit-outer-spin-button {
+      -webkit-appearance: none;
+      margin: 0;
+    }
+    input[type="number"] {
+      -moz-appearance: textfield;
+    }
+
+    /* ==========================================================================
+       Layout Container & Header (Strict Mobile Fit)
+       ========================================================================== */
+    .app-shell {
+      width: 100%;
+      max-width: 960px;
+      margin: 0 auto;
+      padding: 12px 12px 92px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .top-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+      padding: 2px 0;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      flex: 1 1 auto;
+    }
+
+    .brand-icon {
+      width: 34px;
+      height: 34px;
+      border-radius: 11px;
+      background: linear-gradient(135deg, var(--accent-sage-dim), var(--accent-amber-dim));
+      border: 1px solid var(--border-strong);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--accent-amber);
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      font-size: 1.08rem;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+      line-height: 1.2;
+    }
+
+    .brand-subtitle {
+      font-size: 0.72rem;
+      color: var(--text-secondary);
+      line-height: 1.2;
+    }
+
+    .audio-controls {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      padding: 5px 10px;
+      border-radius: 999px;
+      max-width: 100%;
+    }
+
+    .btn-chime-test {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      background-color: var(--accent-amber-dim);
+      color: var(--accent-amber);
+      font-size: 0.75rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .btn-chime-test:hover {
+      background-color: rgba(212, 163, 89, 0.25);
+    }
+
+    .volume-wrap {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      color: var(--text-secondary);
+    }
+
+    .volume-slider {
+      width: 58px;
+      height: 4px;
+      -webkit-appearance: none;
+      appearance: none;
+      background: var(--border-strong);
+      border-radius: 999px;
+      outline: none;
+    }
+
+    .volume-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: var(--accent-sage);
+      cursor: pointer;
+    }
+
+    /* ==========================================================================
+       Sound Studio Bar (Chime Sound Selector + Fade-Out Length Slider)
+       ========================================================================== */
+    .sound-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px 12px;
+      width: 100%;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 9px 12px;
+    }
+
+    .sound-picker-group {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex: 1 1 185px;
+      min-width: 0;
+    }
+
+    .sound-picker-label {
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .sound-select {
+      flex: 1 1 auto;
+      min-width: 0;
+      background-color: var(--bg-input);
+      border: 1px solid var(--border-strong);
+      border-radius: 9px;
+      padding: 6px 8px;
+      font-size: 0.78rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      outline: none;
+    }
+
+    .sound-select:focus {
+      border-color: var(--accent-amber);
+    }
+
+    .decay-group {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex: 1 1 160px;
+      justify-content: flex-end;
+    }
+
+    .decay-label {
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .decay-slider {
+      width: 78px;
+      height: 4px;
+      -webkit-appearance: none;
+      appearance: none;
+      background: var(--border-strong);
+      border-radius: 999px;
+      outline: none;
+    }
+
+    .decay-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 15px;
+      height: 15px;
+      border-radius: 50%;
+      background: var(--accent-amber);
+      cursor: pointer;
+    }
+
+    .decay-readout {
+      min-width: 32px;
+      text-align: right;
+      font-size: 0.76rem;
+      font-weight: 700;
+      color: var(--accent-amber);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* ==========================================================================
+       Status Toast Banner
+       ========================================================================== */
+    .status-banner {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: var(--radius-md);
+      background-color: var(--accent-sage-dim);
+      border: 1px solid rgba(122, 168, 153, 0.35);
+      color: #cbe3db;
+      font-size: 0.8rem;
+      font-weight: 500;
+      text-align: center;
+    }
+
+    .status-banner.visible {
+      display: flex;
+    }
+
+    /* ==========================================================================
+       Responsive Two-Column Grid on Desktop, Stacked on Mobile
+       ========================================================================== */
+    .main-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 14px;
+      width: 100%;
+    }
+
+    @media (min-width: 840px) {
+      .main-grid {
+        grid-template-columns: minmax(0, 1.02fr) minmax(0, 0.98fr);
+        align-items: start;
+        gap: 18px;
+      }
+    }
+
+    .card {
+      width: 100%;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-lg);
+      padding: 16px 14px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+    }
+
+    @media (min-width: 480px) {
+      .card {
+        padding: 20px;
+      }
+    }
+
+    /* ==========================================================================
+       Timer Stage Card
+       ========================================================================== */
+    .timer-card {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      text-align: center;
+    }
+
+    .period-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 12px;
+      border-radius: 999px;
+      background-color: var(--bg-surface-elevated);
+      border: 1px solid var(--border-subtle);
+      font-size: 0.76rem;
+      font-weight: 600;
+      color: var(--accent-sage);
+      margin-bottom: 6px;
+    }
+
+    .period-heading {
+      font-size: 1.18rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      margin-bottom: 14px;
+      width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* Circular Countdown Ring (Fits cleanly inside 375px-390px viewports) */
+    .ring-container {
+      position: relative;
+      width: 210px;
+      height: 210px;
+      margin: 0 auto 18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .ring-svg {
+      width: 210px;
+      height: 210px;
+      transform: rotate(-90deg);
+    }
+
+    .ring-track {
+      fill: none;
+      stroke: var(--bg-surface-elevated);
+      stroke-width: 10;
+    }
+
+    .ring-progress {
+      fill: none;
+      stroke: var(--accent-sage);
+      stroke-width: 10;
+      stroke-linecap: round;
+      transition: stroke-dashoffset 0.25s linear, stroke 0.3s ease;
+    }
+
+    .ring-progress.is-running {
+      stroke: var(--accent-amber);
+    }
+
+    .ring-progress.is-complete {
+      stroke: var(--accent-sage);
+    }
+
+    .ring-center {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      pointer-events: none;
+    }
+
+    .time-readout {
+      font-size: 2.75rem;
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.05;
+    }
+
+    .state-subtext {
+      margin-top: 6px;
+      font-size: 0.72rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--text-secondary);
+    }
+
+    /* Transport Buttons: 3-column grid so Start / Next / Reset NEVER overflow horizontally */
+    .transport-row {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr 1fr;
+      gap: 8px;
+      width: 100%;
+      margin-bottom: 16px;
+    }
+
+    .btn-primary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      width: 100%;
+      padding: 11px 10px;
+      border-radius: 999px;
+      background-color: var(--accent-amber);
+      color: #161410;
+      font-size: 0.9rem;
+      font-weight: 700;
+      white-space: nowrap;
+      box-shadow: 0 5px 16px rgba(212, 163, 89, 0.22);
+    }
+
+    .btn-primary:hover {
+      background-color: var(--accent-amber-hover);
+    }
+
+    .btn-primary.is-running {
+      background-color: var(--accent-sage);
+      color: #0f1614;
+      box-shadow: 0 5px 16px rgba(122, 168, 153, 0.22);
+    }
+
+    .btn-secondary {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      width: 100%;
+      padding: 11px 8px;
+      border-radius: 999px;
+      background-color: var(--bg-surface-elevated);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-primary);
+      font-size: 0.84rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .btn-secondary:hover:not(:disabled) {
+      border-color: var(--border-strong);
+      background-color: #292f33;
+    }
+
+    /* Multi-Segment Timeline Box */
+    .timeline-box {
+      width: 100%;
+      background-color: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 11px 12px;
+    }
+
+    .timeline-stats {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px 10px;
+      font-size: 0.74rem;
+      color: var(--text-secondary);
+      margin-bottom: 9px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .timeline-stats strong {
+      color: var(--text-primary);
+      font-weight: 600;
+    }
+
+    .segment-bar {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      width: 100%;
+      height: 10px;
+      background-color: var(--bg-surface-elevated);
+      padding: 2px;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .segment-track {
+      height: 100%;
+      background-color: rgba(255, 255, 255, 0.08);
+      border-radius: 999px;
+      overflow: hidden;
+      min-width: 4px;
+    }
+
+    .segment-fill {
+      height: 100%;
+      width: 0%;
+      background-color: var(--accent-sage);
+      border-radius: 999px;
+      transition: width 0.2s linear;
+    }
+
+    .segment-fill.active {
+      background-color: var(--accent-amber);
+    }
+
+    /* ==========================================================================
+       Right Panel: Split Count Control & Individual Per-Split Durations
+       ========================================================================== */
+    .section-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .section-title {
+      font-size: 1.02rem;
+      font-weight: 700;
+    }
+
+    .section-subtitle {
+      font-size: 0.75rem;
+      color: var(--text-secondary);
+    }
+
+    /* Top Split Count & Optional Quick-Fill Bar */
+    .split-control-panel {
+      background: linear-gradient(180deg, rgba(212, 163, 89, 0.09), rgba(122, 168, 153, 0.05));
+      border: 1px solid rgba(212, 163, 89, 0.3);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      margin-bottom: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .split-count-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .split-count-label-group {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .split-count-title {
+      font-size: 0.86rem;
+      font-weight: 700;
+      color: var(--text-primary);
+    }
+
+    .split-count-hint {
+      font-size: 0.72rem;
+      color: var(--accent-amber);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .count-stepper {
+      display: inline-flex;
+      align-items: center;
+      background-color: var(--bg-input);
+      border: 1px solid var(--border-strong);
+      border-radius: 12px;
+      padding: 3px;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .btn-count-step {
+      width: 34px;
+      height: 34px;
+      border-radius: 9px;
+      background-color: var(--bg-surface-elevated);
+      color: var(--text-primary);
+      font-size: 1.15rem;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .btn-count-step:hover:not(:disabled) {
+      background-color: #2f363a;
+    }
+
+    .count-input {
+      width: 42px;
+      text-align: center;
+      background: transparent;
+      border: none;
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--accent-amber);
+      font-variant-numeric: tabular-nums;
+      outline: none;
+    }
+
+    /* Compact optional "Set all splits to..." bar */
+    .quick-fill-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding-top: 9px;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .quick-fill-label {
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+    }
+
+    .quick-fill-controls {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .quick-fill-input-wrap {
+      display: inline-flex;
+      align-items: center;
+      background-color: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      border-radius: 8px;
+      padding: 3px 7px;
+      gap: 3px;
+    }
+
+    .quick-fill-input {
+      width: 34px;
+      text-align: center;
+      background: transparent;
+      border: none;
+      font-size: 0.84rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      outline: none;
+    }
+
+    .quick-fill-unit {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      font-weight: 600;
+    }
+
+    .btn-apply-all {
+      padding: 6px 11px;
+      border-radius: 8px;
+      background-color: var(--bg-surface-elevated);
+      border: 1px solid var(--border-strong);
+      color: var(--text-primary);
+      font-size: 0.75rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .btn-apply-all:hover {
+      background-color: #2c3236;
+      border-color: var(--accent-amber);
+      color: var(--accent-amber);
+    }
+
+    /* Period List Items — Each split has independent duration steppers & inputs */
+    .periods-list {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .period-item {
+      width: 100%;
+      background-color: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      border-radius: var(--radius-md);
+      padding: 10px 10px;
+      transition: border-color 0.2s ease, background-color 0.2s ease;
+    }
+
+    .period-item.is-active {
+      border-color: rgba(212, 163, 89, 0.65);
+      background-color: rgba(212, 163, 89, 0.08);
+    }
+
+    .period-item-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+
+    .period-index-group {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      flex: 1 1 auto;
+      min-width: 0;
+    }
+
+    .period-badge {
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      background-color: var(--bg-surface-elevated);
+      color: var(--text-secondary);
+      font-size: 0.74rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .period-item.is-active .period-badge {
+      background-color: var(--accent-amber);
+      color: #161410;
+    }
+
+    .label-input {
+      width: 100%;
+      min-width: 0;
+      background-color: transparent;
+      border: 1px solid transparent;
+      border-radius: 7px;
+      padding: 3px 6px;
+      font-size: 0.86rem;
+      font-weight: 600;
+      color: var(--text-primary);
+      outline: none;
+    }
+
+    .label-input:hover, .label-input:focus {
+      background-color: var(--bg-surface);
+      border-color: var(--border-strong);
+    }
+
+    .period-actions {
+      display: flex;
+      align-items: center;
+      gap: 2px;
+      flex-shrink: 0;
+    }
+
+    .btn-icon {
+      width: 26px;
+      height: 26px;
+      border-radius: 7px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: var(--text-secondary);
+      background-color: transparent;
+    }
+
+    .btn-icon:hover:not(:disabled) {
+      background-color: var(--bg-surface-elevated);
+      color: var(--text-primary);
+    }
+
+    .btn-icon.btn-delete:hover:not(:disabled) {
+      background-color: var(--accent-danger-dim);
+      color: var(--accent-danger);
+    }
+
+    /* Per-Split Touch Stepper Controls (Minutes + 15s + Quick Preset Chips) */
+    .period-controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      margin-bottom: 8px;
+    }
+
+    .stepper-cluster {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .stepper-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 9px;
+      padding: 2px;
+    }
+
+    .btn-step-chunk {
+      height: 28px;
+      padding: 0 7px;
+      border-radius: 7px;
+      background-color: var(--bg-surface-elevated);
+      color: var(--text-primary);
+      font-size: 0.74rem;
+      font-weight: 700;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      white-space: nowrap;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .btn-step-chunk:hover {
+      background-color: #2f363a;
+      color: var(--accent-amber);
+    }
+
+    .time-chip-display {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 54px;
+      height: 28px;
+      padding: 0 7px;
+      border-radius: 7px;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+      cursor: pointer;
+    }
+
+    .time-chip-display:hover {
+      border-color: var(--accent-amber);
+      color: var(--accent-amber);
+    }
+
+    .direct-time-edit {
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--accent-amber);
+      border-radius: 8px;
+      padding: 2px 5px;
+      height: 28px;
+    }
+
+    .direct-time-edit input {
+      width: 26px;
+      text-align: center;
+      background: transparent;
+      border: none;
+      font-size: 0.82rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+      outline: none;
+    }
+
+    .direct-time-edit span {
+      font-size: 0.75rem;
+      font-weight: 700;
+      color: var(--text-muted);
+    }
+
+    .preset-chips-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px;
+      width: 100%;
+    }
+
+    .preset-chip {
+      flex: 1 1 auto;
+      min-width: 36px;
+      padding: 4px 6px;
+      border-radius: 7px;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      font-size: 0.71rem;
+      font-weight: 600;
+      text-align: center;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .preset-chip:hover {
+      border-color: var(--border-strong);
+      color: var(--text-primary);
+      background-color: var(--bg-surface-elevated);
+    }
+
+    .preset-chip.is-selected {
+      background-color: var(--accent-sage-dim);
+      border-color: rgba(122, 168, 153, 0.45);
+      color: #cbe3db;
+    }
+
+    .chime-select {
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      border-radius: 9px;
+      padding: 5px 7px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: var(--text-secondary);
+      outline: none;
+    }
+
+    .chime-select:focus {
+      border-color: var(--accent-sage);
+      color: var(--text-primary);
+    }
+
+    .btn-add-period {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 7px;
+      padding: 11px 14px;
+      border-radius: var(--radius-sm);
+      border: 1px dashed var(--border-strong);
+      background-color: rgba(122, 168, 153, 0.06);
+      color: var(--accent-sage);
+      font-size: 0.84rem;
+      font-weight: 600;
+    }
+
+    .btn-add-period:hover {
+      background-color: var(--accent-sage-dim);
+      border-color: var(--accent-sage);
+    }
+
+    /* ==========================================================================
+       Stay-Awake Badge, Saved Presets Drawer/Card & Offline JSON Modal
+       ========================================================================== */
+    .wakelock-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      padding: 4px 9px;
+      border-radius: 999px;
+      font-size: 0.7rem;
+      font-weight: 600;
+      background-color: var(--bg-surface-elevated);
+      border: 1px solid var(--border-subtle);
+      color: var(--text-secondary);
+      white-space: nowrap;
+    }
+
+    .wakelock-pill.is-active {
+      background-color: var(--accent-sage-dim);
+      border-color: rgba(122, 168, 153, 0.45);
+      color: #cbe3db;
+    }
+
+    .wakelock-pill.is-fallback {
+      background-color: var(--accent-amber-dim);
+      border-color: rgba(212, 163, 89, 0.35);
+      color: var(--accent-amber);
+    }
+
+    .presets-card {
+      width: 100%;
+    }
+
+    .preset-chips-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    @media (min-width: 520px) {
+      .preset-chips-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+    }
+
+    .starter-preset-btn {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 2px;
+      width: 100%;
+      padding: 9px 10px;
+      border-radius: var(--radius-sm);
+      background-color: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+      text-align: left;
+    }
+
+    .starter-preset-btn:hover {
+      border-color: var(--accent-sage);
+      background-color: rgba(122, 168, 153, 0.08);
+    }
+
+    .starter-preset-name {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .starter-preset-meta {
+      font-size: 0.69rem;
+      color: var(--accent-sage);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .save-preset-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+
+    .preset-name-input {
+      flex: 1 1 160px;
+      min-width: 0;
+      background-color: var(--bg-input);
+      border: 1px solid var(--border-strong);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 0.82rem;
+      color: var(--text-primary);
+      outline: none;
+    }
+
+    .preset-name-input:focus {
+      border-color: var(--accent-amber);
+    }
+
+    .btn-save-preset {
+      padding: 8px 13px;
+      border-radius: 10px;
+      background-color: var(--accent-amber);
+      color: #161410;
+      font-size: 0.8rem;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .btn-save-preset:hover {
+      background-color: var(--accent-amber-hover);
+    }
+
+    .btn-outline-sm {
+      padding: 7px 10px;
+      border-radius: 9px;
+      background-color: var(--bg-surface-elevated);
+      border: 1px solid var(--border-strong);
+      color: var(--text-secondary);
+      font-size: 0.74rem;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .btn-outline-sm:hover {
+      color: var(--text-primary);
+      border-color: var(--accent-sage);
+    }
+
+    .saved-presets-list {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .saved-preset-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 10px;
+      border-radius: var(--radius-sm);
+      background-color: var(--bg-input);
+      border: 1px solid var(--border-subtle);
+    }
+
+    .saved-preset-info {
+      flex: 1 1 140px;
+      min-width: 0;
+      text-align: left;
+      cursor: pointer;
+      background: none;
+      padding: 0;
+    }
+
+    .saved-preset-title {
+      font-size: 0.84rem;
+      font-weight: 700;
+      color: var(--text-primary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .saved-preset-sub {
+      font-size: 0.71rem;
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .saved-preset-actions {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+
+    .btn-preset-load {
+      padding: 5px 10px;
+      border-radius: 7px;
+      background-color: var(--accent-sage-dim);
+      border: 1px solid rgba(122, 168, 153, 0.35);
+      color: #cbe3db;
+      font-size: 0.73rem;
+      font-weight: 700;
+    }
+
+    .btn-preset-load:hover {
+      background-color: rgba(122, 168, 153, 0.28);
+    }
+
+    .empty-presets-note {
+      font-size: 0.76rem;
+      color: var(--text-muted);
+      text-align: center;
+      padding: 8px 4px;
+    }
+
+    /* Offline Backup / Share Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 14px;
+      background-color: rgba(8, 10, 11, 0.78);
+    }
+
+    .modal-backdrop.is-open {
+      display: flex;
+    }
+
+    .modal-card {
+      width: 100%;
+      max-width: 520px;
+      max-height: 88vh;
+      overflow-y: auto;
+      background-color: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-lg);
+      padding: 16px;
+      box-shadow: 0 18px 44px rgba(0, 0, 0, 0.55);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .modal-title {
+      font-size: 0.98rem;
+      font-weight: 700;
+    }
+
+    .modal-textarea {
+      width: 100%;
+      min-height: 130px;
+      background-color: var(--bg-input);
+      border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm);
+      padding: 9px 10px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 0.72rem;
+      color: var(--text-primary);
+      resize: vertical;
+      outline: none;
+    }
+
+    .modal-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header Bar -->
+    <header class="top-bar">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9"></circle>
+            <path d="M12 7v5l3 3"></path>
+          </svg>
+        </div>
+        <div>
+          <div class="brand-title">Stillness</div>
+          <div class="brand-subtitle">Programmable Meditation Timer</div>
+        </div>
+      </div>
+
+      <div class="audio-controls">
+        <button type="button" id="btn-test-chime" class="btn-chime-test" title="Preview singing bowl chime">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+            <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+          </svg>
+          <span>Test Chime</span>
+        </button>
+        <div class="volume-wrap" title="Chime Volume">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+          </svg>
+          <input type="range" id="volume-slider" class="volume-slider" min="0" max="100" value="75" aria-label="Chime volume" />
+        </div>
+      </div>
+
+      <div id="wakelock-pill" class="wakelock-pill" title="Screen wake status during sessions">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="4"></circle>
+          <path d="M12 2v2"></path>
+          <path d="M12 20v2"></path>
+          <path d="m4.93 4.93 1.41 1.41"></path>
+          <path d="m17.66 17.66 1.41 1.41"></path>
+          <path d="M2 12h2"></path>
+          <path d="M20 12h2"></path>
+          <path d="m6.34 17.66-1.41 1.41"></path>
+          <path d="m19.07 4.93-1.41 1.41"></path>
+        </svg>
+        <span id="wakelock-label">Stay Awake Ready</span>
+      </div>
+    </header>
+
+    <!-- Sound Style & Fade-Out Duration Controls -->
+    <section class="sound-bar" aria-label="Chime Sound Settings">
+      <div class="sound-picker-group">
+        <label for="sound-style-select" class="sound-picker-label">Sound</label>
+        <select id="sound-style-select" class="sound-select" aria-label="Chime sound style">
+          <option value="warm-bowl" selected>Warm Singing Bowl</option>
+          <option value="deep-bronze">Deep Bronze Bowl</option>
+          <option value="tibetan-tingsha">Tibetan Tingsha</option>
+        </select>
+      </div>
+
+      <div class="decay-group">
+        <label for="decay-slider" class="decay-label">Fade-Out</label>
+        <input type="range" id="decay-slider" class="decay-slider" min="3.0" max="15.0" step="0.5" value="7.5" aria-label="Chime fade-out duration in seconds" />
+        <span id="decay-readout" class="decay-readout">7.5s</span>
+      </div>
+    </section>
+
+    <!-- Non-intrusive Feedback Banner -->
+    <div id="status-banner" class="status-banner" role="status" aria-live="polite"></div>
+
+    <!-- Main Responsive Grid -->
+    <main class="main-grid">
+      <!-- Left Card: Active Countdown Timer -->
+      <section class="card timer-card" aria-label="Meditation Countdown">
+        <div id="period-pill" class="period-pill">Session 1 of 4</div>
+        <h1 id="period-heading" class="period-heading">Session 1</h1>
+
+        <div class="ring-container">
+          <svg class="ring-svg" width="210" height="210" viewBox="0 0 210 210" aria-hidden="true">
+            <circle class="ring-track" cx="105" cy="105" r="92"></circle>
+            <circle id="ring-progress" class="ring-progress" cx="105" cy="105" r="92"></circle>
+          </svg>
+          <div class="ring-center">
+            <div id="time-readout" class="time-readout">05:00</div>
+            <div id="state-subtext" class="state-subtext">Ready</div>
+          </div>
+        </div>
+
+        <div class="transport-row">
+          <button type="button" id="btn-start-pause" class="btn-primary">
+            <svg id="icon-play" width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+              <polygon points="6 4 20 12 6 20 6 4"></polygon>
+            </svg>
+            <svg id="icon-pause" width="16" height="16" viewBox="0 0 24 24" fill="currentColor" style="display: none;">
+              <rect x="6" y="4" width="4" height="16" rx="1"></rect>
+              <rect x="14" y="4" width="4" height="16" rx="1"></rect>
+            </svg>
+            <span id="label-start-pause">Start</span>
+          </button>
+
+          <button type="button" id="btn-skip" class="btn-secondary" title="Skip to next period">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polygon points="5 4 15 12 5 20 5 4"></polygon>
+              <line x1="19" y1="5" x2="19" y2="19"></line>
+            </svg>
+            <span>Next</span>
+          </button>
+
+          <button type="button" id="btn-reset" class="btn-secondary" title="Reset session to beginning">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+              <path d="M3 3v5h5"></path>
+            </svg>
+            <span>Reset</span>
+          </button>
+        </div>
+
+        <!-- Overall Session Timeline -->
+        <div class="timeline-box">
+          <div class="timeline-stats">
+            <span>Elapsed: <strong id="total-elapsed">00:00</strong></span>
+            <span>Left: <strong id="total-remaining">20:00</strong> / <span id="total-duration">20:00</span></span>
+          </div>
+          <div id="segment-bar" class="segment-bar" aria-label="Split session progress timeline"></div>
+        </div>
+      </section>
+
+      <!-- Saved Custom Timers & Starter Presets Card -->
+      <section class="card presets-card" aria-label="Saved Timers and Starter Presets">
+        <div class="section-header">
+          <div>
+            <h2 class="section-title">Saved Timers &amp; Presets</h2>
+            <p class="section-subtitle">Tap a starter or save your own split setups offline</p>
+          </div>
+          <button type="button" id="btn-open-backup-modal" class="btn-outline-sm">Export / Import</button>
+        </div>
+
+        <div id="starter-presets-grid" class="preset-chips-grid" aria-label="Built-in starter presets"></div>
+
+        <div class="save-preset-bar">
+          <input type="text" id="preset-name-input" class="preset-name-input" maxlength="36" placeholder="Name current split timer (e.g. Evening Sit)..." aria-label="Custom preset name" />
+          <button type="button" id="btn-save-preset" class="btn-save-preset">Save Timer</button>
+        </div>
+
+        <div id="saved-presets-list" class="saved-presets-list"></div>
+      </section>
+
+      <!-- Right Card: Number of Splits Selector & Individual Session Durations -->
+      <section class="card" aria-label="Split Sessions and Intervals">
+        <div class="section-header">
+          <div>
+            <h2 class="section-title">Split Sessions</h2>
+            <p class="section-subtitle">Choose number of splits, then set each session's time</p>
+          </div>
+        </div>
+
+        <!-- Front-and-Center Number of Splits Control + Optional Quick-Fill -->
+        <div class="split-control-panel">
+          <div class="split-count-row">
+            <div class="split-count-label-group">
+              <label for="split-count-input" class="split-count-title">Number of Splits</label>
+              <span id="total-summary-hint" class="split-count-hint">4 sessions &bull; 20m 00s total</span>
+            </div>
+
+            <div class="count-stepper">
+              <button type="button" id="btn-splits-dec" class="btn-count-step" aria-label="Decrease number of splits">&minus;</button>
+              <input type="number" id="split-count-input" class="count-input" min="1" max="20" value="4" />
+              <button type="button" id="btn-splits-inc" class="btn-count-step" aria-label="Increase number of splits">+</button>
+            </div>
+          </div>
+
+          <div class="quick-fill-row">
+            <span class="quick-fill-label">Optional: Set all splits to</span>
+            <div class="quick-fill-controls">
+              <div class="quick-fill-input-wrap">
+                <input type="number" id="quick-fill-mins" class="quick-fill-input" min="1" max="180" value="5" aria-label="Minutes for all splits" />
+                <span class="quick-fill-unit">min</span>
+              </div>
+              <button type="button" id="btn-apply-all" class="btn-apply-all">Apply to All</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Editable Individual Split Sessions List -->
+        <div id="periods-list" class="periods-list"></div>
+
+        <!-- Append Another Session -->
+        <button type="button" id="btn-add-period" class="btn-add-period">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="12" y1="5" x2="12" y2="19"></line>
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+          </svg>
+          <span>Add Another Split Session</span>
+        </button>
+      </section>
+    </main>
+  </div>
+
+  <!-- Offline JSON Backup & Sharing Modal -->
+  <div id="backup-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="backup-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="backup-modal-title" class="modal-title">Backup or Share Timers (Offline JSON)</h2>
+        <button type="button" id="btn-close-backup-modal" class="btn-icon" aria-label="Close modal">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="6" x2="6" y2="18"></line>
+            <line x1="6" y1="6" x2="18" y2="18"></line>
+          </svg>
+        </button>
+      </div>
+      <p class="section-subtitle">Copy this text to save or send via WhatsApp/Notes, or paste saved preset JSON below to import.</p>
+      <textarea id="backup-json-textarea" class="modal-textarea" aria-label="Saved presets JSON"></textarea>
+      <div class="modal-actions">
+        <button type="button" id="btn-copy-json" class="btn-outline-sm">Copy JSON</button>
+        <button type="button" id="btn-import-json" class="btn-save-preset">Import JSON</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      var STORAGE_KEY = 'stillness_timer_v7';
+      var RING_RADIUS = 92;
+      var RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
+
+      var VALID_SOUNDS = ['warm-bowl', 'deep-bronze', 'tibetan-tingsha'];
+      var PRESET_MINUTES = [1, 3, 5, 10, 15, 20];
+
+      var STARTER_PRESETS = [
+        {
+          id: 'starter-quick-reset',
+          name: 'Quick Reset',
+          soundStyle: 'tibetan-tingsha',
+          chimeDecaySec: 5.5,
+          periods: [
+            { label: 'Reset 1', durationSec: 120, chimeStrikes: 1 },
+            { label: 'Reset 2', durationSec: 120, chimeStrikes: 1 },
+            { label: 'Reset 3', durationSec: 120, chimeStrikes: 3 }
+          ]
+        },
+        {
+          id: 'starter-morning-split',
+          name: 'Morning Split',
+          soundStyle: 'warm-bowl',
+          chimeDecaySec: 7.5,
+          periods: [
+            { label: 'Wake', durationSec: 180, chimeStrikes: 1 },
+            { label: 'Breath', durationSec: 180, chimeStrikes: 1 },
+            { label: 'Focus', durationSec: 180, chimeStrikes: 1 },
+            { label: 'Open', durationSec: 180, chimeStrikes: 3 }
+          ]
+        },
+        {
+          id: 'starter-evening-wind-down',
+          name: 'Evening Wind-Down',
+          soundStyle: 'deep-bronze',
+          chimeDecaySec: 9.0,
+          periods: [
+            { label: 'Unwind', durationSec: 240, chimeStrikes: 1 },
+            { label: 'Let Go', durationSec: 240, chimeStrikes: 1 },
+            { label: 'Rest', durationSec: 240, chimeStrikes: 3 }
+          ]
+        },
+        {
+          id: 'starter-steady-sit',
+          name: 'Steady Sit',
+          soundStyle: 'warm-bowl',
+          chimeDecaySec: 8.0,
+          periods: [
+            { label: 'Halfway', durationSec: 300, chimeStrikes: 1 },
+            { label: 'Close', durationSec: 300, chimeStrikes: 3 }
+          ]
+        }
+      ];
+
+      var DEFAULT_PERIODS = [
+        { id: 'p1', label: 'Session 1', durationSec: 300, chimeStrikes: 1 },
+        { id: 'p2', label: 'Session 2', durationSec: 300, chimeStrikes: 1 },
+        { id: 'p3', label: 'Session 3', durationSec: 300, chimeStrikes: 1 },
+        { id: 'p4', label: 'Session 4', durationSec: 300, chimeStrikes: 3 }
+      ];
+
+      var state = {
+        periods: clonePeriods(DEFAULT_PERIODS),
+        activeIndex: 0,
+        remainingSec: 300,
+        isRunning: false,
+        isCompleted: false,
+        volume: 0.75,
+        soundStyle: 'warm-bowl',
+        chimeDecaySec: 7.5,
+        customPresets: []
+      };
+
+      var tickTimerId = null;
+      var lastEpochMs = null;
+      var lastPerfMs = null;
+      var hiddenAtEpochMs = null;
+      var audioCtx = null;
+      var bannerTimeoutId = null;
+      var wakeLockSentinel = null;
+      var wakeLockFallbackActive = false;
+
+      var el = {
+        banner: document.getElementById('status-banner'),
+        btnTestChime: document.getElementById('btn-test-chime'),
+        volumeSlider: document.getElementById('volume-slider'),
+        soundStyleSelect: document.getElementById('sound-style-select'),
+        decaySlider: document.getElementById('decay-slider'),
+        decayReadout: document.getElementById('decay-readout'),
+        wakelockPill: document.getElementById('wakelock-pill'),
+        wakelockLabel: document.getElementById('wakelock-label'),
+        periodPill: document.getElementById('period-pill'),
+        periodHeading: document.getElementById('period-heading'),
+        ringProgress: document.getElementById('ring-progress'),
+        timeReadout: document.getElementById('time-readout'),
+        stateSubtext: document.getElementById('state-subtext'),
+        btnStartPause: document.getElementById('btn-start-pause'),
+        iconPlay: document.getElementById('icon-play'),
+        iconPause: document.getElementById('icon-pause'),
+        labelStartPause: document.getElementById('label-start-pause'),
+        btnSkip: document.getElementById('btn-skip'),
+        btnReset: document.getElementById('btn-reset'),
+        totalElapsed: document.getElementById('total-elapsed'),
+        totalRemaining: document.getElementById('total-remaining'),
+        totalDuration: document.getElementById('total-duration'),
+        segmentBar: document.getElementById('segment-bar'),
+        starterPresetsGrid: document.getElementById('starter-presets-grid'),
+        presetNameInput: document.getElementById('preset-name-input'),
+        btnSavePreset: document.getElementById('btn-save-preset'),
+        savedPresetsList: document.getElementById('saved-presets-list'),
+        btnOpenBackupModal: document.getElementById('btn-open-backup-modal'),
+        backupModal: document.getElementById('backup-modal'),
+        btnCloseBackupModal: document.getElementById('btn-close-backup-modal'),
+        backupJsonTextarea: document.getElementById('backup-json-textarea'),
+        btnCopyJson: document.getElementById('btn-copy-json'),
+        btnImportJson: document.getElementById('btn-import-json'),
+        splitCountInput: document.getElementById('split-count-input'),
+        btnSplitsDec: document.getElementById('btn-splits-dec'),
+        btnSplitsInc: document.getElementById('btn-splits-inc'),
+        totalSummaryHint: document.getElementById('total-summary-hint'),
+        quickFillMins: document.getElementById('quick-fill-mins'),
+        btnApplyAll: document.getElementById('btn-apply-all'),
+        periodsList: document.getElementById('periods-list'),
+        btnAddPeriod: document.getElementById('btn-add-period')
+      };
+
+      function clonePeriods(list) {
+        return list.map(function (item, idx) {
+          return {
+            id: item.id || ('p-' + Date.now() + '-' + idx + '-' + Math.random().toString(36).slice(2, 6)),
+            label: typeof item.label === 'string' && item.label.trim() ? item.label.trim() : ('Session ' + (idx + 1)),
+            durationSec: Math.min(180 * 60, Math.max(5, parseInt(item.durationSec, 10) || 300)),
+            chimeStrikes: Math.min(3, Math.max(0, parseInt(item.chimeStrikes, 10)))
+          };
+        });
+      }
+
+      function formatMMSS(totalSeconds) {
+        var clamped = Math.max(0, Math.ceil(totalSeconds));
+        var mins = Math.floor(clamped / 60);
+        var secs = clamped % 60;
+        return String(mins).padStart(2, '0') + ':' + String(secs).padStart(2, '0');
+      }
+
+      function formatCompactDuration(totalSeconds) {
+        var clamped = Math.max(0, Math.round(totalSeconds));
+        var mins = Math.floor(clamped / 60);
+        var secs = clamped % 60;
+        return mins + 'm ' + String(secs).padStart(2, '0') + 's';
+      }
+
+      function showBanner(message) {
+        if (!el.banner) return;
+        el.banner.textContent = message;
+        el.banner.classList.add('visible');
+        if (bannerTimeoutId) clearTimeout(bannerTimeoutId);
+        bannerTimeoutId = setTimeout(function () {
+          el.banner.classList.remove('visible');
+        }, 4200);
+      }
+
+      function saveState() {
+        try {
+          var payload = {
+            periods: state.periods,
+            volume: state.volume,
+            soundStyle: state.soundStyle,
+            chimeDecaySec: state.chimeDecaySec,
+            customPresets: state.customPresets
+          };
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+        } catch (err) {
+          // Ignore storage quota or private-mode restrictions
+        }
+      }
+
+      function sanitizeCustomPresets(rawList) {
+        if (!Array.isArray(rawList)) return [];
+        var clean = [];
+        for (var i = 0; i < rawList.length && clean.length < 30; i++) {
+          var item = rawList[i];
+          if (!item || !Array.isArray(item.periods) || item.periods.length === 0) continue;
+          clean.push({
+            id: typeof item.id === 'string' && item.id ? item.id : ('preset-' + Date.now() + '-' + i),
+            name: typeof item.name === 'string' && item.name.trim() ? item.name.trim().slice(0, 36) : ('Saved Timer ' + (i + 1)),
+            soundStyle: typeof item.soundStyle === 'string' && VALID_SOUNDS.indexOf(item.soundStyle) !== -1 ? item.soundStyle : 'warm-bowl',
+            chimeDecaySec: typeof item.chimeDecaySec === 'number' && !isNaN(item.chimeDecaySec)
+              ? Math.min(15.0, Math.max(3.0, item.chimeDecaySec))
+              : 7.5,
+            periods: clonePeriods(item.periods.slice(0, 20))
+          });
+        }
+        return clean;
+      }
+
+      function loadState() {
+        try {
+          var raw = localStorage.getItem(STORAGE_KEY);
+          if (raw) {
+            var parsed = JSON.parse(raw);
+            if (Array.isArray(parsed.periods) && parsed.periods.length > 0) {
+              state.periods = clonePeriods(parsed.periods);
+            }
+            if (typeof parsed.volume === 'number' && !isNaN(parsed.volume)) {
+              state.volume = Math.min(1, Math.max(0, parsed.volume));
+            }
+            if (typeof parsed.soundStyle === 'string' && VALID_SOUNDS.indexOf(parsed.soundStyle) !== -1) {
+              state.soundStyle = parsed.soundStyle;
+            }
+            if (typeof parsed.chimeDecaySec === 'number' && !isNaN(parsed.chimeDecaySec)) {
+              state.chimeDecaySec = Math.min(15.0, Math.max(3.0, parsed.chimeDecaySec));
+            }
+            state.customPresets = sanitizeCustomPresets(parsed.customPresets);
+          }
+        } catch (err) {
+          // Use defaults
+        }
+        state.activeIndex = 0;
+        state.remainingSec = state.periods[0].durationSec;
+      }
+
+      /* ========================================================================
+         Screen Wake Lock & Visibility Interruption Recovery
+         ======================================================================== */
+      function updateWakeLockBadge() {
+        if (!el.wakelockPill || !el.wakelockLabel) return;
+        el.wakelockPill.classList.remove('is-active', 'is-fallback');
+        if (wakeLockSentinel && !wakeLockSentinel.released) {
+          el.wakelockPill.classList.add('is-active');
+          el.wakelockLabel.textContent = 'Screen Awake';
+        } else if (state.isRunning && wakeLockFallbackActive) {
+          el.wakelockPill.classList.add('is-fallback');
+          el.wakelockLabel.textContent = 'Clock-Synced';
+        } else if (state.isRunning) {
+          el.wakelockPill.classList.add('is-fallback');
+          el.wakelockLabel.textContent = 'Keep Screen On';
+        } else {
+          el.wakelockLabel.textContent = 'Stay Awake Ready';
+        }
+      }
+
+      function requestScreenWakeLock() {
+        if (!state.isRunning) return;
+        if (document.visibilityState && document.visibilityState !== 'visible') return;
+
+        if ('wakeLock' in navigator && navigator.wakeLock && typeof navigator.wakeLock.request === 'function') {
+          navigator.wakeLock.request('screen').then(function (sentinel) {
+            wakeLockSentinel = sentinel;
+            wakeLockFallbackActive = false;
+            updateWakeLockBadge();
+            sentinel.addEventListener('release', function () {
+              wakeLockSentinel = null;
+              if (state.isRunning && document.visibilityState === 'visible') {
+                wakeLockFallbackActive = true;
+              }
+              updateWakeLockBadge();
+            });
+          }).catch(function () {
+            wakeLockSentinel = null;
+            wakeLockFallbackActive = true;
+            updateWakeLockBadge();
+          });
+        } else {
+          wakeLockFallbackActive = true;
+          updateWakeLockBadge();
+        }
+      }
+
+      function releaseScreenWakeLock() {
+        wakeLockFallbackActive = false;
+        if (wakeLockSentinel) {
+          try {
+            wakeLockSentinel.release();
+          } catch (err) {
+            // Ignore release error
+          }
+          wakeLockSentinel = null;
+        }
+        updateWakeLockBadge();
+      }
+
+      /* ========================================================================
+         Web Audio API Rich Acoustic Bowl & Tingsha Synthesizer
+         ======================================================================== */
+      function unlockAudio() {
+        try {
+          var AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (!AudioContextClass) return null;
+          if (!audioCtx) {
+            audioCtx = new AudioContextClass();
+          }
+          if (audioCtx.state === 'suspended') {
+            audioCtx.resume().catch(function () {});
+          }
+          return audioCtx;
+        } catch (err) {
+          return null;
+        }
+      }
+
+      function scheduleStruckBowl(ctx, startTime, fundamentalHz, decaySec, gainScale, options) {
+        var opts = options || {};
+        var fadeTail = Math.max(2.5, decaySec);
+        var beatHz = opts.beatHz || 0.45;
+        var initialCutoff = opts.initialCutoff || 2200;
+        var endCutoff = opts.endCutoff || 340;
+        var attackSec = opts.attackSec || 0.025;
+
+        var lowpass = ctx.createBiquadFilter();
+        lowpass.type = 'lowpass';
+        lowpass.Q.setValueAtTime(0.85, startTime);
+        lowpass.frequency.setValueAtTime(initialCutoff, startTime);
+        lowpass.frequency.exponentialRampToValueAtTime(Math.max(120, endCutoff), startTime + fadeTail);
+
+        var master = ctx.createGain();
+        var peakGain = Math.max(0.0002, state.volume * (opts.peakScale || 0.42) * gainScale);
+        master.gain.setValueAtTime(0.00001, startTime);
+        master.gain.linearRampToValueAtTime(peakGain, startTime + attackSec);
+        master.gain.exponentialRampToValueAtTime(0.00001, startTime + fadeTail);
+
+        master.connect(lowpass);
+        lowpass.connect(ctx.destination);
+
+        var lfo = ctx.createOscillator();
+        var lfoGain = ctx.createGain();
+        lfo.type = 'sine';
+        lfo.frequency.setValueAtTime(beatHz, startTime);
+        lfoGain.gain.setValueAtTime(0.11, startTime);
+        lfo.connect(lfoGain);
+
+        var partials = [
+          { freq: fundamentalHz, amp: 1.0, decayRatio: 1.0, modulate: false },
+          { freq: fundamentalHz + beatHz, amp: 0.46, decayRatio: 0.94, modulate: true },
+          { freq: fundamentalHz * 2.0, amp: 0.36, decayRatio: 0.74, modulate: false },
+          { freq: fundamentalHz * 2.98, amp: 0.18, decayRatio: 0.52, modulate: false },
+          { freq: fundamentalHz * 4.02, amp: 0.07, decayRatio: 0.34, modulate: false }
+        ];
+
+        partials.forEach(function (p) {
+          var osc = ctx.createOscillator();
+          var pGain = ctx.createGain();
+          var pDur = Math.max(0.8, fadeTail * p.decayRatio);
+
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(p.freq, startTime);
+          osc.frequency.exponentialRampToValueAtTime(p.freq * 0.9992, startTime + pDur);
+
+          pGain.gain.setValueAtTime(0.00001, startTime);
+          pGain.gain.linearRampToValueAtTime(p.amp, startTime + Math.min(0.045, attackSec * 1.2));
+          pGain.gain.exponentialRampToValueAtTime(0.00001, startTime + pDur);
+
+          if (p.modulate) {
+            lfoGain.connect(pGain.gain);
+          }
+
+          osc.connect(pGain);
+          pGain.connect(master);
+
+          osc.start(startTime);
+          osc.stop(startTime + pDur + 0.08);
+        });
+
+        lfo.start(startTime);
+        lfo.stop(startTime + fadeTail + 0.08);
+      }
+
+      function scheduleWarmTingsha(ctx, startTime, decaySec, gainScale) {
+        var fadeTail = Math.max(2.5, decaySec);
+
+        var lowpass = ctx.createBiquadFilter();
+        lowpass.type = 'lowpass';
+        lowpass.Q.setValueAtTime(0.7, startTime);
+        lowpass.frequency.setValueAtTime(4200, startTime);
+        lowpass.frequency.exponentialRampToValueAtTime(950, startTime + fadeTail);
+
+        var master = ctx.createGain();
+        var peakGain = Math.max(0.0002, state.volume * 0.34 * gainScale);
+        master.gain.setValueAtTime(0.00001, startTime);
+        master.gain.linearRampToValueAtTime(peakGain, startTime + 0.012);
+        master.gain.exponentialRampToValueAtTime(0.00001, startTime + fadeTail);
+
+        master.connect(lowpass);
+        lowpass.connect(ctx.destination);
+
+        var partials = [
+          { freq: 1180.0, amp: 1.0, decayRatio: 1.0 },
+          { freq: 1183.5, amp: 0.72, decayRatio: 0.95 },
+          { freq: 1760.0, amp: 0.56, decayRatio: 0.78 },
+          { freq: 1764.2, amp: 0.42, decayRatio: 0.74 },
+          { freq: 2360.0, amp: 0.14, decayRatio: 0.45 }
+        ];
+
+        partials.forEach(function (p) {
+          var osc = ctx.createOscillator();
+          var pGain = ctx.createGain();
+          var pDur = Math.max(0.6, fadeTail * p.decayRatio);
+
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(p.freq, startTime);
+          osc.frequency.exponentialRampToValueAtTime(p.freq * 0.9994, startTime + pDur);
+
+          pGain.gain.setValueAtTime(0.00001, startTime);
+          pGain.gain.linearRampToValueAtTime(p.amp, startTime + 0.01);
+          pGain.gain.exponentialRampToValueAtTime(0.00001, startTime + pDur);
+
+          osc.connect(pGain);
+          pGain.connect(master);
+
+          osc.start(startTime);
+          osc.stop(startTime + pDur + 0.08);
+        });
+      }
+
+      function scheduleSelectedInstrument(ctx, startTime, decaySec, gainScale) {
+        switch (state.soundStyle) {
+          case 'deep-bronze':
+            scheduleStruckBowl(ctx, startTime, 130.81, decaySec, gainScale, {
+              beatHz: 0.42,
+              initialCutoff: 1650,
+              endCutoff: 240,
+              attackSec: 0.028,
+              peakScale: 0.48
+            });
+            break;
+          case 'tibetan-tingsha':
+            scheduleWarmTingsha(ctx, startTime, decaySec, gainScale);
+            break;
+          case 'warm-bowl':
+          default:
+            scheduleStruckBowl(ctx, startTime, 196.0, decaySec, gainScale, {
+              beatHz: 0.45,
+              initialCutoff: 2250,
+              endCutoff: 340,
+              attackSec: 0.025,
+              peakScale: 0.44
+            });
+            break;
+        }
+      }
+
+      function playChime(strikesCount) {
+        var count = Math.min(3, Math.max(0, parseInt(strikesCount, 10) || 0));
+        if (count === 0 || state.volume <= 0.001) return;
+
+        var ctx = unlockAudio();
+        if (!ctx) return;
+
+        try {
+          var now = ctx.currentTime + 0.01;
+          var baseDecay = state.chimeDecaySec;
+          var spacing = Math.min(2.8, Math.max(1.5, baseDecay * 0.28));
+
+          for (var i = 0; i < count; i++) {
+            var strikeAt = now + i * spacing;
+            var gainScale = i === 0 ? 1.0 : (i === 1 ? 0.85 : 0.72);
+            var strikeDecay = i === count - 1 ? baseDecay : Math.max(2.4, baseDecay * 0.82);
+            scheduleSelectedInstrument(ctx, strikeAt, strikeDecay, gainScale);
+          }
+        } catch (err) {
+          // Ignore audio playback errors
+        }
+      }
+
+      /* ========================================================================
+         Timestamp-Anchored Timer Engine (Survives Sleep / Notifications)
+         ======================================================================== */
+      function stopTicking() {
+        if (tickTimerId) {
+          clearInterval(tickTimerId);
+          tickTimerId = null;
+        }
+        lastEpochMs = null;
+        lastPerfMs = null;
+      }
+
+      function getElapsedDeltaSec() {
+        var nowEpoch = Date.now();
+        var nowPerf = (typeof performance !== 'undefined' && typeof performance.now === 'function')
+          ? performance.now()
+          : nowEpoch;
+
+        if (lastEpochMs === null) {
+          lastEpochMs = nowEpoch;
+          lastPerfMs = nowPerf;
+          return 0;
+        }
+
+        // Wall-clock delta accurately accounts for OS sleep/suspension or notification pauses
+        var wallDeltaSec = Math.max(0, (nowEpoch - lastEpochMs) / 1000);
+        // Guard against backward clock jumps if wall delta is negative
+        var perfDeltaSec = (lastPerfMs !== null && nowPerf >= lastPerfMs) ? ((nowPerf - lastPerfMs) / 1000) : wallDeltaSec;
+        var deltaSec = wallDeltaSec > 0 ? wallDeltaSec : perfDeltaSec;
+
+        lastEpochMs = nowEpoch;
+        lastPerfMs = nowPerf;
+        return Math.min(deltaSec, 86400);
+      }
+
+      function advanceByElapsedSeconds(elapsedSec) {
+        if (!state.isRunning || state.isCompleted || elapsedSec <= 0) return;
+
+        var remainingDelta = elapsedSec;
+        var chimeTriggered = false;
+
+        while (state.isRunning && !state.isCompleted && remainingDelta > 0) {
+          if (remainingDelta < state.remainingSec - 0.005) {
+            state.remainingSec = Math.max(0, state.remainingSec - remainingDelta);
+            remainingDelta = 0;
+          } else {
+            remainingDelta = Math.max(0, remainingDelta - state.remainingSec);
+            var finishedPeriod = state.periods[state.activeIndex];
+            var isFinal = state.activeIndex >= state.periods.length - 1;
+
+            if (finishedPeriod && finishedPeriod.chimeStrikes > 0 && !chimeTriggered) {
+              playChime(finishedPeriod.chimeStrikes);
+              chimeTriggered = true;
+            }
+
+            if (isFinal) {
+              state.isRunning = false;
+              state.isCompleted = true;
+              state.remainingSec = 0;
+              stopTicking();
+              releaseScreenWakeLock();
+              showBanner('All split sessions complete.');
+            } else {
+              state.activeIndex += 1;
+              state.remainingSec = state.periods[state.activeIndex].durationSec;
+            }
+          }
+        }
+      }
+
+      function startTicking() {
+        stopTicking();
+        lastEpochMs = Date.now();
+        lastPerfMs = (typeof performance !== 'undefined' && typeof performance.now === 'function')
+          ? performance.now()
+          : lastEpochMs;
+
+        tickTimerId = setInterval(function () {
+          if (!state.isRunning) return;
+          var deltaSec = getElapsedDeltaSec();
+          advanceByElapsedSeconds(deltaSec);
+          renderTimerUI();
+          renderPeriodsList();
+        }, 250);
+      }
+
+      function toggleStartPause() {
+        unlockAudio();
+
+        if (state.isCompleted) {
+          state.activeIndex = 0;
+          state.remainingSec = state.periods[0].durationSec;
+          state.isCompleted = false;
+        }
+
+        state.isRunning = !state.isRunning;
+
+        if (state.isRunning) {
+          startTicking();
+          requestScreenWakeLock();
+        } else {
+          stopTicking();
+          releaseScreenWakeLock();
+        }
+
+        renderTimerUI();
+        renderPeriodsList();
+      }
+
+      function skipNextPeriod() {
+        unlockAudio();
+        if (state.isCompleted) return;
+
+        if (state.activeIndex < state.periods.length - 1) {
+          state.activeIndex += 1;
+          state.remainingSec = state.periods[state.activeIndex].durationSec;
+          if (state.isRunning) {
+            lastEpochMs = Date.now();
+            lastPerfMs = (typeof performance !== 'undefined' && typeof performance.now === 'function')
+              ? performance.now()
+              : lastEpochMs;
+          }
+          showBanner('Skipped to ' + state.periods[state.activeIndex].label);
+        } else {
+          state.isRunning = false;
+          state.isCompleted = true;
+          state.remainingSec = 0;
+          stopTicking();
+          releaseScreenWakeLock();
+          showBanner('Session complete.');
+        }
+
+        renderTimerUI();
+        renderPeriodsList();
+      }
+
+      function resetSession() {
+        stopTicking();
+        releaseScreenWakeLock();
+        state.isRunning = false;
+        state.isCompleted = false;
+        state.activeIndex = 0;
+        state.remainingSec = state.periods[0].durationSec;
+        renderTimerUI();
+        renderPeriodsList();
+        showBanner('Timer reset.');
+      }
+
+      /* ========================================================================
+         Saved Custom Timers & Starter Presets
+         ======================================================================== */
+      function applyPresetConfig(presetObj) {
+        if (!presetObj || !Array.isArray(presetObj.periods) || presetObj.periods.length === 0) return;
+
+        stopTicking();
+        releaseScreenWakeLock();
+
+        state.periods = clonePeriods(presetObj.periods.slice(0, 20));
+        if (typeof presetObj.soundStyle === 'string' && VALID_SOUNDS.indexOf(presetObj.soundStyle) !== -1) {
+          state.soundStyle = presetObj.soundStyle;
+          el.soundStyleSelect.value = state.soundStyle;
+        }
+        if (typeof presetObj.chimeDecaySec === 'number' && !isNaN(presetObj.chimeDecaySec)) {
+          state.chimeDecaySec = Math.min(15.0, Math.max(3.0, presetObj.chimeDecaySec));
+          el.decaySlider.value = state.chimeDecaySec.toFixed(1);
+          el.decayReadout.textContent = state.chimeDecaySec.toFixed(1) + 's';
+        }
+
+        state.activeIndex = 0;
+        state.remainingSec = state.periods[0].durationSec;
+        state.isRunning = false;
+        state.isCompleted = false;
+
+        saveState();
+        renderTimerUI();
+        renderPeriodsList();
+        showBanner('Loaded "' + presetObj.name + '".');
+      }
+
+      function saveCurrentAsPreset() {
+        var rawName = el.presetNameInput.value.trim();
+        var name = rawName || ('Custom ' + (state.customPresets.length + 1) + ' (' + state.periods.length + ' splits)');
+        name = name.slice(0, 36);
+
+        var existingIdx = -1;
+        for (var i = 0; i < state.customPresets.length; i++) {
+          if (state.customPresets[i].name.toLowerCase() === name.toLowerCase()) {
+            existingIdx = i;
+            break;
+          }
+        }
+
+        var newPreset = {
+          id: existingIdx !== -1 ? state.customPresets[existingIdx].id : ('preset-' + Date.now()),
+          name: name,
+          soundStyle: state.soundStyle,
+          chimeDecaySec: state.chimeDecaySec,
+          periods: clonePeriods(state.periods)
+        };
+
+        if (existingIdx !== -1) {
+          state.customPresets[existingIdx] = newPreset;
+          showBanner('Updated saved timer "' + name + '".');
+        } else {
+          state.customPresets.unshift(newPreset);
+          showBanner('Saved timer "' + name + '".');
+        }
+
+        el.presetNameInput.value = '';
+        saveState();
+        renderSavedPresets();
+      }
+
+      function deleteCustomPreset(id) {
+        state.customPresets = state.customPresets.filter(function (p) {
+          return p.id !== id;
+        });
+        saveState();
+        renderSavedPresets();
+        showBanner('Removed saved timer.');
+      }
+
+      function renderStarterPresets() {
+        el.starterPresetsGrid.innerHTML = '';
+        STARTER_PRESETS.forEach(function (preset) {
+          var totalSec = preset.periods.reduce(function (acc, p) { return acc + p.durationSec; }, 0);
+          var btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'starter-preset-btn';
+          btn.title = 'Load ' + preset.name;
+
+          var titleEl = document.createElement('span');
+          titleEl.className = 'starter-preset-name';
+          titleEl.textContent = preset.name;
+
+          var metaEl = document.createElement('span');
+          metaEl.className = 'starter-preset-meta';
+          metaEl.textContent = preset.periods.length + '× • ' + formatCompactDuration(totalSec);
+
+          btn.appendChild(titleEl);
+          btn.appendChild(metaEl);
+          btn.addEventListener('click', function () {
+            applyPresetConfig(preset);
+          });
+          el.starterPresetsGrid.appendChild(btn);
+        });
+      }
+
+      function renderSavedPresets() {
+        el.savedPresetsList.innerHTML = '';
+        if (!state.customPresets.length) {
+          var emptyNote = document.createElement('div');
+          emptyNote.className = 'empty-presets-note';
+          emptyNote.textContent = 'No custom timers saved yet. Enter a name above and tap Save Timer.';
+          el.savedPresetsList.appendChild(emptyNote);
+          return;
+        }
+
+        state.customPresets.forEach(function (preset) {
+          var totalSec = preset.periods.reduce(function (acc, p) { return acc + p.durationSec; }, 0);
+          var row = document.createElement('div');
+          row.className = 'saved-preset-row';
+
+          var infoBtn = document.createElement('button');
+          infoBtn.type = 'button';
+          infoBtn.className = 'saved-preset-info';
+          infoBtn.title = 'Load ' + preset.name;
+
+          var nameDiv = document.createElement('div');
+          nameDiv.className = 'saved-preset-title';
+          nameDiv.textContent = preset.name;
+
+          var subDiv = document.createElement('div');
+          subDiv.className = 'saved-preset-sub';
+          subDiv.textContent = preset.periods.length + (preset.periods.length === 1 ? ' split • ' : ' splits • ') + formatCompactDuration(totalSec);
+
+          infoBtn.appendChild(nameDiv);
+          infoBtn.appendChild(subDiv);
+          infoBtn.addEventListener('click', function () {
+            applyPresetConfig(preset);
+          });
+
+          var actions = document.createElement('div');
+          actions.className = 'saved-preset-actions';
+
+          var btnLoad = document.createElement('button');
+          btnLoad.type = 'button';
+          btnLoad.className = 'btn-preset-load';
+          btnLoad.textContent = 'Load';
+          btnLoad.addEventListener('click', function () {
+            applyPresetConfig(preset);
+          });
+
+          var btnDel = document.createElement('button');
+          btnDel.type = 'button';
+          btnDel.className = 'btn-icon btn-delete';
+          btnDel.title = 'Delete saved timer';
+          btnDel.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path></svg>';
+          btnDel.addEventListener('click', function () {
+            deleteCustomPreset(preset.id);
+          });
+
+          actions.appendChild(btnLoad);
+          actions.appendChild(btnDel);
+
+          row.appendChild(infoBtn);
+          row.appendChild(actions);
+          el.savedPresetsList.appendChild(row);
+        });
+      }
+
+      function openBackupModal() {
+        var exportBundle = {
+          version: 1,
+          customPresets: state.customPresets,
+          currentSetup: {
+            name: 'Current Setup',
+            soundStyle: state.soundStyle,
+            chimeDecaySec: state.chimeDecaySec,
+            periods: clonePeriods(state.periods)
+          }
+        };
+        el.backupJsonTextarea.value = JSON.stringify(exportBundle, null, 2);
+        el.backupModal.classList.add('is-open');
+      }
+
+      function closeBackupModal() {
+        el.backupModal.classList.remove('is-open');
+      }
+
+      function copyBackupJson() {
+        if (!el.backupJsonTextarea) return;
+        el.backupJsonTextarea.focus();
+        el.backupJsonTextarea.select();
+        var copied = false;
+        try {
+          copied = document.execCommand('copy');
+        } catch (err) {
+          copied = false;
+        }
+        if (copied) {
+          showBanner('Copied timer backup JSON to clipboard.');
+        } else {
+          showBanner('Select and copy the text from the box.');
+        }
+      }
+
+      function importBackupJson() {
+        try {
+          var parsed = JSON.parse(el.backupJsonTextarea.value);
+          var importedCount = 0;
+
+          if (Array.isArray(parsed.customPresets)) {
+            var validImported = sanitizeCustomPresets(parsed.customPresets);
+            validImported.forEach(function (item) {
+              state.customPresets.unshift({
+                id: 'imported-' + Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+                name: item.name,
+                soundStyle: item.soundStyle,
+                chimeDecaySec: item.chimeDecaySec,
+                periods: item.periods
+              });
+              importedCount += 1;
+            });
+          } else if (Array.isArray(parsed.periods) && parsed.periods.length > 0) {
+            state.customPresets.unshift({
+              id: 'imported-' + Date.now(),
+              name: typeof parsed.name === 'string' && parsed.name.trim() ? parsed.name.trim().slice(0, 36) : 'Imported Timer',
+              soundStyle: typeof parsed.soundStyle === 'string' && VALID_SOUNDS.indexOf(parsed.soundStyle) !== -1 ? parsed.soundStyle : state.soundStyle,
+              chimeDecaySec: typeof parsed.chimeDecaySec === 'number' ? Math.min(15.0, Math.max(3.0, parsed.chimeDecaySec)) : state.chimeDecaySec,
+              periods: clonePeriods(parsed.periods.slice(0, 20))
+            });
+            importedCount = 1;
+          }
+
+          if (importedCount > 0) {
+            state.customPresets = state.customPresets.slice(0, 30);
+            saveState();
+            renderSavedPresets();
+            closeBackupModal();
+            showBanner('Imported ' + importedCount + (importedCount === 1 ? ' custom timer.' : ' custom timers.'));
+          } else {
+            showBanner('No valid timer presets found in JSON.');
+          }
+        } catch (err) {
+          showBanner('Invalid JSON format. Check your pasted text.');
+        }
+      }
+
+      /* ========================================================================
+         Split Count & Per-Split Duration Management
+         ======================================================================== */
+      function setNumberOfSplits(desiredCount) {
+        var count = Math.min(20, Math.max(1, parseInt(desiredCount, 10) || 1));
+        var currentLen = state.periods.length;
+
+        if (count === currentLen) {
+          el.splitCountInput.value = String(count);
+          return;
+        }
+
+        if (count > currentLen) {
+          if (currentLen > 0 && state.periods[currentLen - 1].chimeStrikes === 3) {
+            state.periods[currentLen - 1].chimeStrikes = 1;
+          }
+          for (var i = currentLen; i < count; i++) {
+            state.periods.push({
+              id: 'split-' + Date.now() + '-' + i,
+              label: 'Session ' + (i + 1),
+              durationSec: 300,
+              chimeStrikes: i === count - 1 ? 3 : 1
+            });
+          }
+        } else {
+          state.periods = state.periods.slice(0, count);
+          if (state.periods[count - 1].chimeStrikes === 1) {
+            state.periods[count - 1].chimeStrikes = 3;
+          }
+        }
+
+        if (state.activeIndex >= state.periods.length) {
+          state.activeIndex = state.periods.length - 1;
+          state.remainingSec = state.periods[state.activeIndex].durationSec;
+          state.isRunning = false;
+          state.isCompleted = false;
+          stopTicking();
+          releaseScreenWakeLock();
+        } else if (!state.isRunning && !state.isCompleted) {
+          state.remainingSec = state.periods[state.activeIndex].durationSec;
+        }
+
+        saveState();
+        renderTimerUI();
+        renderPeriodsList();
+      }
+
+      function applyQuickFillAll() {
+        var mins = Math.min(180, Math.max(1, parseInt(el.quickFillMins.value, 10) || 5));
+        el.quickFillMins.value = String(mins);
+        var targetSec = mins * 60;
+
+        state.periods.forEach(function (p) {
+          p.durationSec = targetSec;
+        });
+
+        if (!state.isRunning && !state.isCompleted) {
+          state.remainingSec = state.periods[state.activeIndex].durationSec;
+        }
+
+        saveState();
+        renderTimerUI();
+        renderPeriodsList();
+        showBanner('Set all ' + state.periods.length + ' sessions to ' + mins + 'm 00s.');
+      }
+
+      function addCustomPeriod() {
+        setNumberOfSplits(state.periods.length + 1);
+        showBanner('Added Session ' + state.periods.length + '.');
+      }
+
+      function movePeriod(index, direction) {
+        var targetIndex = index + direction;
+        if (targetIndex < 0 || targetIndex >= state.periods.length) return;
+
+        var temp = state.periods[index];
+        state.periods[index] = state.periods[targetIndex];
+        state.periods[targetIndex] = temp;
+
+        if (state.activeIndex === index) {
+          state.activeIndex = targetIndex;
+        } else if (state.activeIndex === targetIndex) {
+          state.activeIndex = index;
+        }
+
+        saveState();
+        renderTimerUI();
+        renderPeriodsList();
+      }
+
+      function deletePeriod(index) {
+        if (state.periods.length <= 1) return;
+        state.periods.splice(index, 1);
+
+        if (state.activeIndex >= state.periods.length) {
+          state.activeIndex = state.periods.length - 1;
+        }
+        if (!state.isRunning && !state.isCompleted) {
+          state.remainingSec = state.periods[state.activeIndex].durationSec;
+        }
+
+        saveState();
+        renderTimerUI();
+        renderPeriodsList();
+      }
+
+      /* ========================================================================
+         Rendering UI
+         ======================================================================== */
+      function computeOverallStats() {
+        var totalSec = 0;
+        var elapsedSec = 0;
+
+        state.periods.forEach(function (p, idx) {
+          totalSec += p.durationSec;
+          if (state.isCompleted || idx < state.activeIndex) {
+            elapsedSec += p.durationSec;
+          } else if (idx === state.activeIndex) {
+            elapsedSec += Math.max(0, p.durationSec - state.remainingSec);
+          }
+        });
+
+        return {
+          totalSec: totalSec,
+          elapsedSec: elapsedSec,
+          remainingSec: Math.max(0, totalSec - elapsedSec)
+        };
+      }
+
+      function renderTimerUI() {
+        var totalCount = state.periods.length;
+        var current = state.periods[state.activeIndex] || state.periods[0];
+
+        if (state.isCompleted) {
+          el.periodPill.textContent = 'Completed (' + totalCount + ' of ' + totalCount + ')';
+          el.periodHeading.textContent = 'Session Complete';
+          el.timeReadout.textContent = '00:00';
+          el.stateSubtext.textContent = 'Complete';
+        } else {
+          el.periodPill.textContent = 'Session ' + (state.activeIndex + 1) + ' of ' + totalCount;
+          el.periodHeading.textContent = current.label;
+          el.timeReadout.textContent = formatMMSS(state.remainingSec);
+          el.stateSubtext.textContent = state.isRunning ? 'Running' : 'Ready';
+        }
+
+        el.ringProgress.style.strokeDasharray = String(RING_CIRCUMFERENCE);
+        var fractionRemaining = 0;
+        if (!state.isCompleted && current.durationSec > 0) {
+          fractionRemaining = Math.min(1, Math.max(0, state.remainingSec / current.durationSec));
+        }
+        var dashOffset = RING_CIRCUMFERENCE * (1 - fractionRemaining);
+        el.ringProgress.style.strokeDashoffset = String(dashOffset);
+
+        el.ringProgress.classList.toggle('is-running', state.isRunning);
+        el.ringProgress.classList.toggle('is-complete', state.isCompleted);
+
+        el.btnStartPause.classList.toggle('is-running', state.isRunning);
+        if (state.isRunning) {
+          el.iconPlay.style.display = 'none';
+          el.iconPause.style.display = 'inline-block';
+          el.labelStartPause.textContent = 'Pause';
+        } else {
+          el.iconPlay.style.display = 'inline-block';
+          el.iconPause.style.display = 'none';
+          el.labelStartPause.textContent = state.isCompleted ? 'Restart' : 'Start';
+        }
+
+        el.btnSkip.disabled = state.isCompleted || state.periods.length <= 1;
+
+        var stats = computeOverallStats();
+        el.totalElapsed.textContent = formatMMSS(stats.elapsedSec);
+        el.totalRemaining.textContent = formatMMSS(stats.remainingSec);
+        el.totalDuration.textContent = formatMMSS(stats.totalSec);
+
+        el.splitCountInput.value = String(totalCount);
+        el.btnSplitsDec.disabled = totalCount <= 1;
+        el.btnSplitsInc.disabled = totalCount >= 20;
+        el.totalSummaryHint.textContent = totalCount + (totalCount === 1 ? ' session • ' : ' sessions • ') + formatCompactDuration(stats.totalSec) + ' total';
+
+        updateWakeLockBadge();
+        renderSegmentBar(stats.totalSec);
+      }
+
+      function renderSegmentBar(totalSec) {
+        el.segmentBar.innerHTML = '';
+        state.periods.forEach(function (period, idx) {
+          var weight = totalSec > 0 ? Math.max(0.03, period.durationSec / totalSec) : 1;
+          var pct = 0;
+
+          if (state.isCompleted || idx < state.activeIndex) {
+            pct = 100;
+          } else if (idx === state.activeIndex && period.durationSec > 0) {
+            pct = Math.min(100, Math.max(0, ((period.durationSec - state.remainingSec) / period.durationSec) * 100));
+          }
+
+          var track = document.createElement('div');
+          track.className = 'segment-track';
+          track.style.flexGrow = String(weight);
+          track.title = period.label + ' (' + formatMMSS(period.durationSec) + ')';
+
+          var fill = document.createElement('div');
+          fill.className = 'segment-fill' + (idx === state.activeIndex && !state.isCompleted ? ' active' : '');
+          fill.style.width = pct.toFixed(1) + '%';
+
+          track.appendChild(fill);
+          el.segmentBar.appendChild(track);
+        });
+      }
+
+      function renderPeriodsList() {
+        el.periodsList.innerHTML = '';
+
+        state.periods.forEach(function (period, idx) {
+          var isActive = !state.isCompleted && idx === state.activeIndex;
+          var mins = Math.floor(period.durationSec / 60);
+          var secs = period.durationSec % 60;
+
+          var card = document.createElement('div');
+          card.className = 'period-item' + (isActive ? ' is-active' : '');
+
+          var topRow = document.createElement('div');
+          topRow.className = 'period-item-top';
+
+          var indexGroup = document.createElement('div');
+          indexGroup.className = 'period-index-group';
+
+          var badge = document.createElement('span');
+          badge.className = 'period-badge';
+          badge.textContent = String(idx + 1);
+
+          var labelInput = document.createElement('input');
+          labelInput.type = 'text';
+          labelInput.className = 'label-input';
+          labelInput.value = period.label;
+          labelInput.maxLength = 34;
+          labelInput.setAttribute('aria-label', 'Label for session ' + (idx + 1));
+          labelInput.addEventListener('change', function () {
+            period.label = labelInput.value.trim() || ('Session ' + (idx + 1));
+            labelInput.value = period.label;
+            saveState();
+            renderTimerUI();
+          });
+
+          indexGroup.appendChild(badge);
+          indexGroup.appendChild(labelInput);
+
+          var actions = document.createElement('div');
+          actions.className = 'period-actions';
+
+          var btnUp = document.createElement('button');
+          btnUp.type = 'button';
+          btnUp.className = 'btn-icon';
+          btnUp.title = 'Move up';
+          btnUp.disabled = idx === 0;
+          btnUp.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"></polyline></svg>';
+          btnUp.addEventListener('click', function () {
+            movePeriod(idx, -1);
+          });
+
+          var btnDown = document.createElement('button');
+          btnDown.type = 'button';
+          btnDown.className = 'btn-icon';
+          btnDown.title = 'Move down';
+          btnDown.disabled = idx === state.periods.length - 1;
+          btnDown.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"></polyline></svg>';
+          btnDown.addEventListener('click', function () {
+            movePeriod(idx, 1);
+          });
+
+          var btnDel = document.createElement('button');
+          btnDel.type = 'button';
+          btnDel.className = 'btn-icon btn-delete';
+          btnDel.title = 'Delete session';
+          btnDel.disabled = state.periods.length <= 1;
+          btnDel.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path></svg>';
+          btnDel.addEventListener('click', function () {
+            deletePeriod(idx);
+          });
+
+          actions.appendChild(btnUp);
+          actions.appendChild(btnDown);
+          actions.appendChild(btnDel);
+
+          topRow.appendChild(indexGroup);
+          topRow.appendChild(actions);
+
+          function applyNewDuration(totalSeconds) {
+            var clamped = Math.min(180 * 60, Math.max(15, Math.round(totalSeconds)));
+            period.durationSec = clamped;
+
+            if (!state.isRunning && !state.isCompleted && state.activeIndex === idx) {
+              state.remainingSec = clamped;
+            }
+
+            saveState();
+            renderTimerUI();
+            renderPeriodsList();
+          }
+
+          var controlsRow = document.createElement('div');
+          controlsRow.className = 'period-controls-row';
+
+          var stepperCluster = document.createElement('div');
+          stepperCluster.className = 'stepper-cluster';
+
+          var minPill = document.createElement('div');
+          minPill.className = 'stepper-pill';
+
+          var btnMinus1m = document.createElement('button');
+          btnMinus1m.type = 'button';
+          btnMinus1m.className = 'btn-step-chunk';
+          btnMinus1m.title = 'Subtract 1 minute';
+          btnMinus1m.textContent = '-1m';
+          btnMinus1m.addEventListener('click', function () {
+            applyNewDuration(period.durationSec - 60);
+          });
+
+          var btnPlus1m = document.createElement('button');
+          btnPlus1m.type = 'button';
+          btnPlus1m.className = 'btn-step-chunk';
+          btnPlus1m.title = 'Add 1 minute';
+          btnPlus1m.textContent = '+1m';
+          btnPlus1m.addEventListener('click', function () {
+            applyNewDuration(period.durationSec + 60);
+          });
+
+          minPill.appendChild(btnMinus1m);
+          minPill.appendChild(btnPlus1m);
+
+          var timeDisplayHolder = document.createElement('div');
+
+          function renderTimeChip() {
+            timeDisplayHolder.innerHTML = '';
+            var chipBtn = document.createElement('button');
+            chipBtn.type = 'button';
+            chipBtn.className = 'time-chip-display';
+            chipBtn.title = 'Tap to type exact minutes and seconds';
+            chipBtn.textContent = formatMMSS(period.durationSec);
+            chipBtn.addEventListener('click', function () {
+              renderInlineNumericEdit();
+            });
+            timeDisplayHolder.appendChild(chipBtn);
+          }
+
+          function renderInlineNumericEdit() {
+            timeDisplayHolder.innerHTML = '';
+            var wrap = document.createElement('div');
+            wrap.className = 'direct-time-edit';
+
+            var mIn = document.createElement('input');
+            mIn.type = 'number';
+            mIn.min = '0';
+            mIn.max = '180';
+            mIn.value = String(mins);
+            mIn.setAttribute('aria-label', 'Minutes');
+
+            var colon = document.createElement('span');
+            colon.textContent = ':';
+
+            var sIn = document.createElement('input');
+            sIn.type = 'number';
+            sIn.min = '0';
+            sIn.max = '59';
+            sIn.value = String(secs).padStart(2, '0');
+            sIn.setAttribute('aria-label', 'Seconds');
+
+            function commitDirectEdit() {
+              var nextM = Math.min(180, Math.max(0, parseInt(mIn.value, 10) || 0));
+              var nextS = Math.min(59, Math.max(0, parseInt(sIn.value, 10) || 0));
+              applyNewDuration(nextM * 60 + nextS);
+            }
+
+            mIn.addEventListener('change', commitDirectEdit);
+            sIn.addEventListener('change', commitDirectEdit);
+            sIn.addEventListener('blur', commitDirectEdit);
+            mIn.addEventListener('keydown', function (e) {
+              if (e.key === 'Enter') commitDirectEdit();
+            });
+            sIn.addEventListener('keydown', function (e) {
+              if (e.key === 'Enter') commitDirectEdit();
+            });
+
+            wrap.appendChild(mIn);
+            wrap.appendChild(colon);
+            wrap.appendChild(sIn);
+            timeDisplayHolder.appendChild(wrap);
+            mIn.focus();
+            mIn.select();
+          }
+
+          renderTimeChip();
+
+          var secPill = document.createElement('div');
+          secPill.className = 'stepper-pill';
+
+          var btnMinus15s = document.createElement('button');
+          btnMinus15s.type = 'button';
+          btnMinus15s.className = 'btn-step-chunk';
+          btnMinus15s.title = 'Subtract 15 seconds';
+          btnMinus15s.textContent = '-15s';
+          btnMinus15s.addEventListener('click', function () {
+            applyNewDuration(period.durationSec - 15);
+          });
+
+          var btnPlus15s = document.createElement('button');
+          btnPlus15s.type = 'button';
+          btnPlus15s.className = 'btn-step-chunk';
+          btnPlus15s.title = 'Add 15 seconds';
+          btnPlus15s.textContent = '+15s';
+          btnPlus15s.addEventListener('click', function () {
+            applyNewDuration(period.durationSec + 15);
+          });
+
+          secPill.appendChild(btnMinus15s);
+          secPill.appendChild(btnPlus15s);
+
+          stepperCluster.appendChild(minPill);
+          stepperCluster.appendChild(timeDisplayHolder);
+          stepperCluster.appendChild(secPill);
+
+          var chimeSelect = document.createElement('select');
+          chimeSelect.className = 'chime-select';
+          chimeSelect.setAttribute('aria-label', 'Chime setting for ' + period.label);
+          [
+            { val: '1', text: '1 Chime' },
+            { val: '2', text: '2 Chimes' },
+            { val: '3', text: '3 Chimes' },
+            { val: '0', text: 'Silent' }
+          ].forEach(function (opt) {
+            var optionEl = document.createElement('option');
+            optionEl.value = opt.val;
+            optionEl.textContent = opt.text;
+            if (String(period.chimeStrikes) === opt.val) optionEl.selected = true;
+            chimeSelect.appendChild(optionEl);
+          });
+          chimeSelect.addEventListener('change', function () {
+            period.chimeStrikes = parseInt(chimeSelect.value, 10);
+            saveState();
+          });
+
+          controlsRow.appendChild(stepperCluster);
+          controlsRow.appendChild(chimeSelect);
+
+          var presetsRow = document.createElement('div');
+          presetsRow.className = 'preset-chips-row';
+
+          PRESET_MINUTES.forEach(function (presetMin) {
+            var targetSec = presetMin * 60;
+            var chip = document.createElement('button');
+            chip.type = 'button';
+            chip.className = 'preset-chip' + (period.durationSec === targetSec ? ' is-selected' : '');
+            chip.textContent = presetMin + 'm';
+            chip.title = 'Set ' + period.label + ' to ' + presetMin + ' minutes';
+            chip.addEventListener('click', function () {
+              applyNewDuration(targetSec);
+            });
+            presetsRow.appendChild(chip);
+          });
+
+          card.appendChild(topRow);
+          card.appendChild(controlsRow);
+          card.appendChild(presetsRow);
+          el.periodsList.appendChild(card);
+        });
+      }
+
+      /* ========================================================================
+         Event Listeners & Initialization
+         ======================================================================== */
+      function handleVisibilityChange() {
+        if (document.visibilityState === 'hidden') {
+          if (state.isRunning) {
+            hiddenAtEpochMs = Date.now();
+            var deltaBeforeHide = getElapsedDeltaSec();
+            advanceByElapsedSeconds(deltaBeforeHide);
+            renderTimerUI();
+            renderPeriodsList();
+          }
+        } else if (document.visibilityState === 'visible') {
+          if (state.isRunning) {
+            unlockAudio();
+            requestScreenWakeLock();
+
+            var awaySec = 0;
+            if (hiddenAtEpochMs !== null) {
+              awaySec = Math.max(0, (Date.now() - hiddenAtEpochMs) / 1000);
+              hiddenAtEpochMs = null;
+            }
+
+            var deltaSec = getElapsedDeltaSec();
+            advanceByElapsedSeconds(deltaSec);
+            renderTimerUI();
+            renderPeriodsList();
+
+            if (awaySec >= 2) {
+              showBanner('Resumed after ' + Math.round(awaySec) + 's background/notification pause — clock synced.');
+            }
+          } else {
+            hiddenAtEpochMs = null;
+            updateWakeLockBadge();
+          }
+        }
+      }
+
+      function initEvents() {
+        document.addEventListener('visibilitychange', handleVisibilityChange);
+        window.addEventListener('pagehide', function () {
+          releaseScreenWakeLock();
+          saveState();
+        });
+
+        el.btnTestChime.addEventListener('click', function () {
+          playChime(1);
+          var selectedLabel = el.soundStyleSelect.options[el.soundStyleSelect.selectedIndex].text;
+          showBanner('Playing ' + selectedLabel + ' (' + state.chimeDecaySec.toFixed(1) + 's fade)...');
+        });
+
+        el.volumeSlider.addEventListener('input', function () {
+          var val = parseInt(el.volumeSlider.value, 10) || 0;
+          state.volume = Math.min(1, Math.max(0, val / 100));
+          saveState();
+        });
+
+        el.soundStyleSelect.addEventListener('change', function () {
+          state.soundStyle = el.soundStyleSelect.value;
+          saveState();
+          playChime(1);
+        });
+
+        el.decaySlider.addEventListener('input', function () {
+          var val = parseFloat(el.decaySlider.value);
+          if (!isNaN(val)) {
+            state.chimeDecaySec = Math.min(15.0, Math.max(3.0, val));
+            el.decayReadout.textContent = state.chimeDecaySec.toFixed(1) + 's';
+            saveState();
+          }
+        });
+
+        el.btnStartPause.addEventListener('click', toggleStartPause);
+        el.btnSkip.addEventListener('click', skipNextPeriod);
+        el.btnReset.addEventListener('click', resetSession);
+
+        el.btnSavePreset.addEventListener('click', saveCurrentAsPreset);
+        el.presetNameInput.addEventListener('keydown', function (e) {
+          if (e.key === 'Enter') saveCurrentAsPreset();
+        });
+
+        el.btnOpenBackupModal.addEventListener('click', openBackupModal);
+        el.btnCloseBackupModal.addEventListener('click', closeBackupModal);
+        el.backupModal.addEventListener('click', function (e) {
+          if (e.target === el.backupModal) closeBackupModal();
+        });
+        el.btnCopyJson.addEventListener('click', copyBackupJson);
+        el.btnImportJson.addEventListener('click', importBackupJson);
+
+        el.btnSplitsDec.addEventListener('click', function () {
+          setNumberOfSplits(state.periods.length - 1);
+        });
+
+        el.btnSplitsInc.addEventListener('click', function () {
+          setNumberOfSplits(state.periods.length + 1);
+        });
+
+        el.splitCountInput.addEventListener('change', function () {
+          setNumberOfSplits(el.splitCountInput.value);
+        });
+
+        el.btnApplyAll.addEventListener('click', applyQuickFillAll);
+        el.btnAddPeriod.addEventListener('click', addCustomPeriod);
+      }
+
+      function init() {
+        loadState();
+        el.volumeSlider.value = String(Math.round(state.volume * 100));
+        el.soundStyleSelect.value = state.soundStyle;
+        el.decaySlider.value = state.chimeDecaySec.toFixed(1);
+        el.decayReadout.textContent = state.chimeDecaySec.toFixed(1) + 's';
+        initEvents();
+        renderStarterPresets();
+        renderSavedPresets();
+        renderTimerUI();
+        renderPeriodsList();
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', init);
+      } else {
+        init();
+      }
+    })();
+  </script>
+</body>
+</html>
